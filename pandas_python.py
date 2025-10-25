@@ -11,102 +11,76 @@ from fractions import Fraction
 from ortools.sat.python import cp_model
 import re
 
-#required before we can ask for input file
-root = tk.Tk()
-root.withdraw()
+class PathSelector(Frame):
+    def __init__(self, parent, label_text, is_folder=False):
+        super().__init__(parent)
+        self.path = StringVar()
+        
+        Label(self, text=label_text).grid(row=0, column=0, columnspan=2, sticky="w", pady=(0, 2))
+        
+        Entry(self, textvariable=self.path).grid(row=1, column=0, sticky="ew")
+        
+        button_text = "Select Folder" if is_folder else "Select File"
+        command = self.select_folder if is_folder else self.select_file
+        ttk.Button(self, text=button_text, command=command).grid(row=1, column=1, sticky="e", padx=(5,0))
 
-gui = Tk()
-gui.geometry("400x200")
+        self.columnconfigure(0, weight=1)
+
+    def select_file(self):
+        path = filedialog.askopenfilename()
+        if path:
+            self.path.set(path)
+
+    def select_folder(self):
+        path = filedialog.askdirectory()
+        if path:
+            self.path.set(path)
+
+    def get(self):
+        return self.path.get()
+
+# --- Main GUI setup ---
+gui = tk.Tk()
 gui.title("SS Mat Order")
-gui.columnconfigure(0, weight=3)
-gui.columnconfigure(1, weight=1)
+gui.geometry("400x220")
+gui.columnconfigure(0, weight=1)
 
-folderPath = StringVar()
-filePath = StringVar()
-databasePath = StringVar()
+# Frame for selectors
+selectors_frame = ttk.Frame(gui, padding="10")
+selectors_frame.grid(row=0, column=0, sticky="ew")
+selectors_frame.columnconfigure(0, weight=1)
 
-class FolderSelect(Frame):
-    def __init__(self,parent=None,folderDescription="",**kw):
-        Frame.__init__(self,master=parent,**kw)
-        self.folderPath = StringVar()
-        self.lblName = Label(self, text=folderDescription)
-        self.lblName.grid(row=0,column=0, sticky="ew", pady=1)
-        self.entPath = Entry(self, textvariable=self.folderPath)
-        self.entPath.grid(row=1,column=0, sticky="ew", pady=1)
-        self.btnFind = ttk.Button(self, text="Select Folder",command=self.setFolderPath)
-        self.btnFind.grid(row=1,column=1, pady=1)
-    def setFolderPath(self):
-        folder_selected = filedialog.askdirectory()
-        self.folderPath.set(folder_selected)
-        self.entPath.insert(0,folder_selected)
-    @property
-    def folder_path(self):
-        self.entPath.update()
-        return self.folderPath.get()
-    
-class FileSelect(Frame):
-    def __init__(self,parent=None,folderDescription="",**kw):
-        Frame.__init__(self,master=parent,**kw)
-        self.filePath = StringVar()
-        self.lblName = Label(self, text=folderDescription)
-        self.lblName.grid(row=0,column=0, sticky="ew", pady=1)
-        self.entPath = Entry(self, textvariable=self.filePath)
-        self.entPath.grid(row=1,column=0, sticky="ew", pady=1)
-        self.btnFind = ttk.Button(self, text="Select File",command=self.setFilePath)
-        self.btnFind.grid(row=1,column=1, pady=1)
-    def setFilePath(self):
-        file_selected = filedialog.askopenfilename()
-        self.filePath.set(file_selected)
-        self.entPath.insert(0,file_selected)
-    @property
-    def file_path(self):
-        self.entPath.update()
-        return self.filePath.get()
+db_selector = PathSelector(selectors_frame, "Shapes Database:")
+db_selector.grid(row=0, column=0, sticky="ew", pady=(0, 10))
 
-class dbFileSelect(Frame):
-    def __init__(self,parent=None,folderDescription="",**kw):
-        Frame.__init__(self,master=parent,**kw)
-        self.filePath = StringVar()
-        self.lblName = Label(self, text=folderDescription)
-        self.lblName.grid(row=0,column=0, sticky="ew", pady=1)
-        self.entPath = Entry(self, textvariable=self.filePath)
-        self.entPath.grid(row=1,column=0, sticky="ew", pady=1)
-        self.btnFind = ttk.Button(self, text="Select File",command=self.setFilePath)
-        self.btnFind.grid(row=1,column=1, pady=1)
-    def setFilePath(self):
-        file_selected = filedialog.askopenfilename()
-        self.filePath.set(file_selected)
-        self.entPath.insert(0,file_selected)
-    @property
-    def file_path(self):
-        self.entPath.update()
-        return self.filePath.get()       
+file_selector = PathSelector(selectors_frame, "Excel BOM File:")
+file_selector.grid(row=1, column=0, sticky="ew", pady=(0, 10))
+
+folder_selector = PathSelector(selectors_frame, "Order Files Output Folder:", is_folder=True)
+folder_selector.grid(row=2, column=0, sticky="ew")
+
+# To store the results
+selected_paths = {}
 
 def doStuff():
     global excel_file
     global output_directory
     global shape_database
-    excel_file = file1Select.file_path
-    shape_database = fileDBSelect.file_path
-    output_directory = directory1Select.folder_path
-    root.quit()
+    excel_file = file_selector.get()
+    shape_database = db_selector.get()
+    output_directory = folder_selector.get()
+    gui.destroy()
 
-def endProgram():
-    sys.exit()
+# Frame for buttons
+buttons_frame = ttk.Frame(gui, padding="10")
+buttons_frame.grid(row=1, column=0)
 
-fileDBSelect = dbFileSelect(gui,"Shapes Database:")
-fileDBSelect.grid(row=0)
+run_button = ttk.Button(buttons_frame, text="RUN", command=doStuff)
+run_button.pack(side="left", padx=5)
 
-file1Select = FileSelect(gui,"Excel BOM File:")
-file1Select.grid(row=1)
+exit_button = ttk.Button(buttons_frame, text="EXIT", command=gui.destroy)
+exit_button.pack(side="left", padx=5)
 
-directory1Select = FolderSelect(gui,"Order Files Output Folder:")
-directory1Select.grid(row=2)
-
-c = ttk.Button(gui, text="RUN", command=doStuff)
-c.grid(row=5,column=0, pady=1)
-e = ttk.Button(gui, text="EXIT", command=endProgram)
-e.grid(row=5,column=1, pady=1)
 gui.mainloop()
 
 if excel_file[len(excel_file)-1] == "s":
